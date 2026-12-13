@@ -28,6 +28,9 @@ Every command, flag, and configuration option, plus the features for adopting Ar
 | `archetype trend <file> --format text\|json` | Show violation counts recorded over time. See [Trend Reporting](#trend-reporting). |
 | `archetype install-hook [path]` | Install or update a managed Git pre-commit hook. See [Pre-commit Hook](integrations.md#pre-commit-hook). |
 | `archetype completion [bash\|zsh\|fish]` | Print a shell completion script (auto-detects your shell if omitted). See [Shell Completion](integrations.md#shell-completion). |
+| `archetype ai setup [path]` | Configure the optional AI endpoint and key in a user-level file. |
+| `archetype ai review [path]` | Send selected code plus declared standards to the configured model. |
+| `archetype ai interview [path]` | Answer senior questions and generate validated architecture rules. |
 
 Common check flag examples:
 
@@ -295,6 +298,44 @@ single job per run if that matters for your setup.
 - `1`: one or more blocking failures
 
 Warning-only rules do not fail the process. When `--baseline` is used, exit code `1` means there are new blocking violations not present in the baseline.
+
+## AI-Assisted Review (Opt-In)
+
+AI is disabled by default and is only contacted by the `archetype ai` commands. Configure it once:
+
+```bash
+archetype ai setup
+archetype ai setup --show
+```
+
+Settings are stored in a user-level file (`%APPDATA%\archetype\ai.toml` on Windows, `~/.config/archetype/ai.toml` elsewhere), never in the repository. The key can instead be supplied through the environment variable named by `api_key_env` (`ARCHETYPE_AI_API_KEY` by default). Any OpenAI-compatible endpoint works; set `base_url`, `model`, and optionally `timeout_seconds`.
+
+```bash
+# Review everything (bounded by max_files)
+archetype ai review .
+
+# Review a change against the standards
+archetype ai review . --changed-from origin/main --question "Is transaction ownership still in services?"
+
+# Structured output, and opt-in CI gating
+archetype ai review . --json --strict --fail-on high
+```
+
+The prompt is grounded in `architecture.py`, any `ARCHITECTURE.md`, a factual import-graph summary, and the selected source. Findings are advisory unless `--strict` (or `strict = true`) is used.
+
+Senior policy can be captured without writing code first:
+
+```bash
+archetype ai interview .
+archetype ai interview . --template > answers.toml
+archetype ai interview . --answers answers.toml --dry-run
+archetype ai interview . --answers answers.toml --append
+archetype ai interview . --ai-draft "the api layer must never import the db layer"
+```
+
+Generated rules are compiled and executed against the current import graph before they are written. `--ai-draft` validates the model-drafted rule the same way.
+
+Project-level `[ai]` tables (`archetype.toml` or `[tool.archetype.ai]` in `pyproject.toml`) may set `enabled`, `base_url`, `model`, `api_key_env`, `timeout_seconds`, `strict`, `fail_on`, `max_files`, and `max_snippet_chars`. Project files cannot set an API key.
 
 ## Troubleshooting
 
