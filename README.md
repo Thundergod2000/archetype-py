@@ -155,6 +155,44 @@ You don't have to fix everything before turning it on:
 
 Details in [Using the CLI](docs/usage.md).
 
+## Optional AI Review (Opt-In)
+
+AI is **off by default**. When you choose to use it, configure your own OpenAI-compatible endpoint and key in a user-level file, never in the repository:
+
+```powershell
+archetype ai setup          # guided; writes %APPDATA%\archetype\ai.toml on Windows
+archetype ai setup --show   # resolved config, key masked
+archetype ai setup --reset  # disable AI and clear the stored key
+```
+
+You can also skip the stored key and export it instead (`ARCHETYPE_AI_API_KEY` by default). The base URL works with OpenAI, Azure OpenAI, Groq, Together, OpenRouter, Ollama, LM Studio, vLLM, and any other OpenAI-compatible server.
+
+Ask the model to review a change against the standards your seniors defined:
+
+```powershell
+archetype ai review . --changed-from origin/main
+archetype ai review . --file app/api.py --question "Is transaction ownership still in services?"
+archetype ai review . --json --strict --fail-on high
+```
+
+Each request contains `architecture.py`, any `ARCHITECTURE.md`, a **factual import-graph summary built by Archetype**, and the selected source. Findings cite a file, line, rule, and concrete fix. They are advisory by default; `--strict` (or `strict = true` in the config) makes findings at `--fail-on` severity fail CI.
+
+### Senior questionnaire
+
+Seniors can encode policy in a few guided steps instead of writing code first:
+
+```powershell
+archetype ai interview .                    # guided questions
+archetype ai interview . --template         # print a fillable answers.toml
+archetype ai interview . --answers answers.toml --dry-run
+archetype ai interview . --answers answers.toml --append
+archetype ai interview . --ai-draft "the api layer must never import the db layer"
+```
+
+Generated rules are compiled and executed against the current import graph before anything is written, so a broken answer is caught immediately. `--ai-draft` turns one plain-English policy into a rule and validates that rule the same way.
+
+Project files (`archetype.toml` `[ai]` or `pyproject.toml` `[tool.archetype.ai]`) may set `enabled`, `base_url`, `model`, `api_key_env`, `timeout_seconds`, `strict`, `fail_on`, `max_files`, and `max_snippet_chars`. Only the user-level file or the environment may hold the API key.
+
 ## Run It Everywhere
 
 **GitHub Actions**, in one step (checkout and Python setup included):
@@ -191,7 +229,7 @@ GitLab CI, Azure Pipelines, the built-in hook installer, and shell completion ar
 
 ## Security
 
-Archetype makes no network calls and sends no telemetry. Note that `architecture.py` is ordinary Python and is executed when you run `archetype check`, so don't run it on untrusted changes (for example, from a fork's pull request) in a CI job that has secrets or write access. See [`SECURITY.md`](./SECURITY.md).
+Archetype's core `check` pipeline makes no network calls and sends no telemetry. The optional `archetype ai` commands are the only code that performs network I/O, and only when you explicitly run them: they send the standards, import-graph facts, and selected source to the endpoint you configured. AI is disabled by default, API keys are never read from project files, and no key is ever printed (it is masked). Note that `architecture.py` is ordinary Python and is executed when you run `archetype check`, so don't run it on untrusted changes (for example, from a fork's pull request) in a CI job that has secrets or write access. See [`SECURITY.md`](./SECURITY.md).
 
 ## Contributing
 
